@@ -1,0 +1,26 @@
+# deviceinfo - Samsung Galaxy S22 (SM-S901B, r0s) - Werte aus Stock S901BXXSAEXEC
+deviceinfo_name="Samsung Galaxy S22 (Exynos)"
+deviceinfo_manufacturer="Samsung"
+deviceinfo_codename="r0s"
+deviceinfo_arch="aarch64"
+deviceinfo_kernel_source="https://github.com/yurnam/android-kernel-sm901b"  # branch halium-13
+deviceinfo_kernel_defconfig="s5e9925-r0sxxx_defconfig halium.config droidian.config container.config s22-halium.config"
+deviceinfo_kernel_clang_compile="true"
+deviceinfo_kernel_llvm_compile="true"
+deviceinfo_kernel_image_name="Image"
+# boot.img cmdline (Stock: leer); vendor_boot cmdline Stock: "androidboot.selinux=permissive bootconfig loop.max_part=7"
+deviceinfo_kernel_cmdline="console=tty0 enforcing=0 androidboot.selinux=permissive"
+deviceinfo_kernel_vendor_cmdline="androidboot.selinux=permissive bootconfig loop.max_part=7"
+deviceinfo_bootimg_header_version="4"
+deviceinfo_bootimg_os_version="12.0.0"
+deviceinfo_bootimg_os_patch_level="2024-06"
+deviceinfo_flash_pagesize="4096"
+deviceinfo_bootimg_partition_size="67108864"
+deviceinfo_vendor_bootimg_partition_size="33554432"
+deviceinfo_dtbo_partition_size="8388608"
+# vendor_boot v4: ramdisk00 (Typ 1, platform, 215798 B) + ramdisk01 "dlkm" (Typ 3, 338 Module)
+# kernel_addr 0x10008000, ramdisk 0x14000000, tags 0x10000000, dtb 0x11f00000, product SRPUH13A010
+deviceinfo_vendor_bootconfig_path="stock/un_vendor_boot/bootconfig"  # extracted from your own stock vendor_boot.img
+deviceinfo_bootimg_append_vbmeta="false"
+deviceinfo_halium_version="13"
+deviceinfo_ramdisk_compression="lz4"

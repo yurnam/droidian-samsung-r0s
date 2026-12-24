@@ -1,0 +1,21 @@
+#!/bin/sh
+case "$1" in prereqs) exit 0;; esac
+echo "V6: stopping debug services, soft gadget teardown (g1 dir kept)" > /dev/kmsg
+for d in /proc/[0-9]*; do
+  c=$(/bin/busybox tr '\0' ' ' < $d/cmdline 2>/dev/null)
+  case "$c" in
+    *www/svc-*|*www/refresh.sh*|*"busybox httpd"*|*"busybox nc -l"*|*telnetd*|*udhcpd*) kill $(echo $d | /bin/busybox cut -d/ -f3) 2>/dev/null;;
+  esac
+done
+G=/config/usb_gadget/g1
+if [ -d $G ]; then
+  echo "" > $G/UDC 2>/dev/null
+  rm -f $G/configs/c.1/rndis.usb0 $G/configs/c.1/rndis_bam.rndis $G/configs/c.1/storage.0 2>/dev/null
+  rmdir $G/configs/c.1/strings/0x409 $G/configs/c.1 2>/dev/null
+  rmdir $G/functions/* 2>/dev/null
+  # g1 itself is NOT removed: removing the first gadget leaves android_device
+  # dangling in configfs.c (android_setup NULL deref at gi->spinlock, V5 panic)
+  echo "V6: gadget left: $(ls $G | tr '\n' ' ') UDC='$(cat $G/UDC)'" > /dev/kmsg
+  umount /config 2>/dev/null
+fi
+exit 0

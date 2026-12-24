@@ -1,0 +1,10 @@
+--- a/scripts/halium
++++ b/scripts/halium
+@@ -518,6 +518,7 @@
+ }
+ 
+ load_kernel_modules() {
++	[ -e /modules.preloaded ] && { tell_kmsg "kernel modules already preloaded, skipping"; return 0; }
+ 	mkdir -p /lib/modules
+ 	cd /lib/modules
+ 	ln -sf /lib/modules "/lib/modules/$(uname -r)"

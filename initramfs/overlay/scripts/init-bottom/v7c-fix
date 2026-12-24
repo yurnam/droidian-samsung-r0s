@@ -1,0 +1,26 @@
+#!/bin/sh
+case "$1" in prereqs) exit 0;; esac
+# V7c: mask bluetooth.service (+dbus alias), install WLAN dlkm overlay, ensure phosh is started (drm/pixman test state)
+B=/bin/busybox
+R=$rootmnt; [ -n "$R" ] || R=/root
+S=$R/etc/systemd/system
+for u in bluetooth.service dbus-org.bluez.service; do
+  L=$S/$u
+  if [ "$($B readlink $L 2>/dev/null)" != /dev/null ]; then
+    { [ -e $L ] || [ -L $L ]; } && $B mv $L $L.orig-v7c
+    $B ln -sf /dev/null $L
+  fi
+done
+M=$R/usr/lib/droid-vendor-overlay/lib/modules; $B mkdir -p $M; n=0
+for f in /v7c/modules/*; do
+  t=$M/$($B basename $f)
+  if ! $B cmp -s $f $t; then
+    [ -e $t ] && [ ! -e $t.orig ] && $B cp -a $t $t.orig
+    $B cp $f $t.tmp && $B chmod 644 $t.tmp && $B mv $t.tmp $t; n=$((n+1))
+  fi
+done
+W=$S/graphical.target.wants; $B mkdir -p $W
+[ -e $W/phosh.service ] || $B ln -sf /usr/lib/systemd/system/phosh.service $W/phosh.service
+$B sync
+echo "V7c: bt=$($B readlink $S/bluetooth.service) wlan-files-updated=$n phosh-wants=$($B readlink $W/phosh.service)" > /dev/kmsg
+exit 0

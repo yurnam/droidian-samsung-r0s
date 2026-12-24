@@ -1,0 +1,5 @@
+input_booster_lkm.ko
+fingerprint.ko
+fingerprint_sysfs.ko
+sec_debug_coredump.ko
+wlan.ko

@@ -1,0 +1,19 @@
+#!/bin/sh
+# create device nodes when /dev is not a devtmpfs (stock kernel) + by-partlabel links
+B=/bin/busybox
+$B mkdir -p /dev/disk/by-partlabel
+for n in "null c 1 3 666" "zero c 1 5 666" "full c 1 7 666" "random c 1 8 666" "urandom c 1 9 666" "kmsg c 1 11 600" "tty c 5 0 666" "ptmx c 5 2 666" "loop-control c 10 237 600" "fuse c 10 229 666"; do
+  set -- $n
+  [ -c /dev/$1 ] || { $B rm -f /dev/$1; $B mknod -m $5 /dev/$1 $2 $3 $4; }
+done
+for d in /sys/class/block/*; do
+  [ -e $d/dev ] || continue
+  n=$($B basename $d)
+  if [ ! -b /dev/$n ]; then
+    mm=$($B cat $d/dev)
+    $B mknod -m 600 /dev/$n b $(echo $mm | $B cut -d: -f1) $(echo $mm | $B cut -d: -f2)
+  fi
+  pl=$($B sed -n 's/^PARTNAME=//p' $d/uevent)
+  [ -n "$pl" ] && [ ! -e /dev/disk/by-partlabel/$pl ] && $B ln -sf /dev/$n /dev/disk/by-partlabel/$pl
+done
+exit 0

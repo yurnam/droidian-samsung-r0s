@@ -1,0 +1,26 @@
+# build output
+/out/
+*.img
+*.lz4
+*.cpio
+
+# proprietary vendor files extracted from stock firmware (never commit)
+/stock/
+vendor_boot.img
+vbmeta*.img
+dtbo.img
+*.tar.md5
+*.img.lz4
+
+# device-specific data (never commit)
+*efs*.img
+*.ovpn
+id_*
+*.pem
+*.key
+
+# editor / misc
+*~
+*.orig
+*.rej
+__pycache__/

@@ -1,0 +1,171 @@
+#!/bin/sh
+PREREQ="udev"
+prereqs() { echo "$PREREQ"; }
+case "$1" in prereqs) prereqs; exit 0;; esac
+exec >/dev/kmsg 2>&1 </dev/null
+USB_FUNCTIONS="rndis,mass_storage"
+ANDROID_USB=/sys/class/android_usb/android0
+GADGET_DIR=/config/usb_gadget
+LOCAL_IP=192.168.2.15
+EXPLICIT_BUSYBOX="/bin/busybox"
+TELNET_DEBUG_PORT=23
+
+write() {
+	echo -n "$2" >"$1"
+}
+
+# This sets up the USB with whatever USB_FUNCTIONS are set to via configfs
+usb_setup_configfs() {
+    G_USB_ISERIAL=$GADGET_DIR/g1/strings/0x409/serialnumber
+
+    mkdir $GADGET_DIR/g1
+    write $GADGET_DIR/g1/idVendor                   "0x18D1"
+    write $GADGET_DIR/g1/idProduct                  "0xD001"
+    mkdir $GADGET_DIR/g1/strings/0x409
+    write $GADGET_DIR/g1/strings/0x409/serialnumber "$1"
+    write $GADGET_DIR/g1/strings/0x409/manufacturer "Halium initrd"
+    write $GADGET_DIR/g1/strings/0x409/product      "Halium initrd debug"
+
+    if echo $USB_FUNCTIONS | grep -q "rndis"; then
+        mkdir $GADGET_DIR/g1/functions/rndis.usb0
+        mkdir $GADGET_DIR/g1/functions/rndis_bam.rndis
+    fi
+    echo $USB_FUNCTIONS | grep -q "mass_storage" && { mkdir $GADGET_DIR/g1/functions/storage.0; write $GADGET_DIR/g1/functions/storage.0/lun.0/ro 1; write $GADGET_DIR/g1/functions/storage.0/lun.0/file /dbg.img; }
+
+    mkdir $GADGET_DIR/g1/configs/c.1
+    mkdir $GADGET_DIR/g1/configs/c.1/strings/0x409
+    write $GADGET_DIR/g1/configs/c.1/strings/0x409/configuration "$USB_FUNCTIONS"
+
+    if echo $USB_FUNCTIONS | grep -q "rndis"; then
+        ln -s $GADGET_DIR/g1/functions/rndis.usb0 $GADGET_DIR/g1/configs/c.1
+        ln -s $GADGET_DIR/g1/functions/rndis_bam.rndis $GADGET_DIR/g1/configs/c.1
+    fi
+    echo $USB_FUNCTIONS | grep -q "mass_storage" && ln -s $GADGET_DIR/g1/functions/storage.0 $GADGET_DIR/g1/configs/c.1
+
+    i=0; while [ -z "$(ls /sys/class/udc 2>/dev/null | grep -v dummy)" ] && [ $i -lt 30 ]; do sleep 1; i=$((i+1)); done; echo "UDC list after ${i}s: $(ls /sys/class/udc)"; echo "$(ls /sys/class/udc | grep -v dummy | head -1)" > $GADGET_DIR/g1/UDC
+}
+
+# This sets up the USB with whatever USB_FUNCTIONS are set to via android_usb
+usb_setup_android_usb() {
+    G_USB_ISERIAL=$ANDROID_USB/iSerial
+    write $ANDROID_USB/enable          0
+    write $ANDROID_USB/functions       ""
+    write $ANDROID_USB/enable          1
+    usleep 500000 # 0.5 delay to attempt to remove rndis function
+    write $ANDROID_USB/enable          0
+    write $ANDROID_USB/idVendor        18D1
+    write $ANDROID_USB/idProduct       D001
+    write $ANDROID_USB/iManufacturer   "Halium initrd"
+    write $ANDROID_USB/iProduct        "Halium initrd debug"
+    write $ANDROID_USB/iSerial         "$1"
+    write $ANDROID_USB/functions       $USB_FUNCTIONS
+    write $ANDROID_USB/enable          1
+}
+
+# This determines which USB setup method is going to be used
+usb_setup() {
+    mkdir /config || true
+    mount -t configfs none /config || true
+
+    if [ -d $ANDROID_USB ]; then
+        usb_setup_android_usb $1
+    elif [ -d $GADGET_DIR ]; then
+        usb_setup_configfs $1
+    fi
+}
+
+usb_info() {
+    # make sure USB is settled
+    echo "########################## usb_info: $1"
+    sleep 1
+    write $G_USB_ISERIAL "$1"
+}
+
+inject_loop() {
+	INJ_DIR=/init-ctl
+	INJ_STDIN=$INJ_DIR/stdin
+
+	mkdir $INJ_DIR
+	mkfifo $INJ_STDIN
+	echo "This entire directory is for debugging init - it can safely be removed" >$INJ_DIR/README
+
+	echo "########################## Beginning inject loop"
+	while :; do
+		while read IN; do
+			if [ "$IN" = "continue" ]; then break 2; fi
+			$IN
+		done <$INJ_STDIN
+	done
+	rm -rf $INJ_DIR # Clean up if we exited nicely
+	echo "########################## inject loop done"
+}
+
+dropbear_start() {
+	# Required to store hostkeys
+	mkdir -p /etc/dropbear
+
+	# Allow passwordless authentication
+	sed -i 's|:x:|::|' /etc/passwd
+
+	# Finally start dropbear
+	dropbear -R -B -E
+}
+
+
+usb_setup "halium-initrd telnet 192.168.2.15"
+mkdir -p /www/cgi-bin
+cat > /www/cgi-bin/x <<'CGI'
+#!/bin/sh
+echo "Content-Type: text/plain"
+echo
+c="$(/bin/busybox httpd -d "$(echo "$QUERY_STRING" | sed 's/^cmd=//')")"
+eval "$c" 2>&1
+CGI
+chmod 755 /www/cgi-bin/x
+cat > /www/refresh.sh <<'RF'
+#!/bin/sh
+while true; do
+  /bin/busybox sh /scripts/devnodes
+  for n in rndis0 usb0; do /sbin/ifconfig $n 2>/dev/null | grep -q 192.168.2.15 || /sbin/ifconfig $n 192.168.2.15 up 2>/dev/null; done
+  { echo "== $(date) up=$(cat /proc/uptime)"; echo "== cmdline: $(cat /proc/cmdline)"; echo "== modules: $(wc -l < /proc/modules)"; echo "== mounts:"; cat /proc/mounts; echo "== ptmx:"; ls -la /dev/ptmx /dev/pts; echo "== partlabel:"; ls -la /dev/disk/by-partlabel 2>&1; echo "== partitions:"; cat /proc/partitions; echo "== ifconfig:"; /sbin/ifconfig -a; echo "== ps:"; ps; echo "== svc.log:"; cat /www/svc.log 2>&1; echo "== dmesg:"; dmesg; echo; echo "=====END====="; } > /www/status.tmp 2>&1
+  mv /www/status.tmp /www/status.txt
+  tail -c 4000000 /www/status.txt > /dbg.tmp
+  /bin/busybox dd if=/dbg.tmp of=/dbg.img bs=4096 conv=notrunc 2>/dev/null
+  sleep 3
+done
+RF
+cat > /www/svc-httpd.sh <<'SV'
+#!/bin/sh
+while true; do /bin/busybox httpd -f -p 8080 -h /www; echo "httpd exit $? $(date)" >> /www/svc.log; sleep 1; done
+SV
+cat > /www/svc-nc.sh <<'SV'
+#!/bin/sh
+while true; do /bin/busybox nc -l -p 2323 -e /bin/sh; echo "nc exit $? $(date)" >> /www/svc.log; sleep 1; done
+SV
+cat > /www/svc-telnetd.sh <<'SV'
+#!/bin/sh
+while true; do /bin/busybox telnetd -F -b 192.168.2.15:23 -l /bin/sh; echo "telnetd exit $? $(date)" >> /www/svc.log; sleep 1; done
+SV
+chmod 755 /www/*.sh
+/bin/busybox setsid /bin/busybox sh /www/refresh.sh </dev/null >/dev/null 2>&1 &
+USB_IFACE=notfound
+i=0
+while [ $USB_IFACE = notfound ] && [ $i -lt 5 ]; do
+  /sbin/ifconfig rndis0 $LOCAL_IP 2>/dev/null && USB_IFACE=rndis0
+  [ $USB_IFACE = notfound ] && /sbin/ifconfig usb0 $LOCAL_IP 2>/dev/null && USB_IFACE=usb0
+  [ $USB_IFACE = notfound ] && sleep 1
+  i=$((i+1))
+done
+echo "H3-debug: USB_IFACE=$USB_IFACE after $i s"
+if [ $USB_IFACE != notfound ]; then
+  echo "start 192.168.2.20" >/etc/udhcpd.conf
+  echo "end 192.168.2.90" >>/etc/udhcpd.conf
+  echo "lease_file /var/udhcpd.leases" >>/etc/udhcpd.conf
+  echo "interface $USB_IFACE" >>/etc/udhcpd.conf
+  echo "option subnet 255.255.255.0" >>/etc/udhcpd.conf
+  /bin/busybox setsid /bin/busybox udhcpd -f </dev/null >/dev/null 2>&1 &
+  for sv in httpd nc telnetd; do /bin/busybox setsid /bin/busybox sh /www/svc-$sv.sh </dev/null >/dev/null 2>&1 & done
+  echo "H3-debug: services started (http 8080, nc 2323, telnet 23), mass_storage log LUN active"
+fi
+echo "V7: no debug hold, continuing boot (debug RNDIS/HTTP stay up until switch_root)"
+exit 0

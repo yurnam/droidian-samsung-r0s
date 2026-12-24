@@ -1,0 +1,12 @@
+#!/bin/sh
+case "$1" in prereqs) exit 0;; esac
+# V7b: mask bluebinder (its BT socket triggers kernel BUG in bt_sock_create, af_bluetooth.c:71)
+B=/bin/busybox
+R=$rootmnt; [ -n "$R" ] || R=/root
+L=$R/etc/systemd/system/bluebinder.service
+if [ "$($B readlink $L 2>/dev/null)" != /dev/null ]; then
+  [ -e $L ] && $B mv $L $L.orig-v7b
+  $B ln -sf /dev/null $L
+fi
+echo "V7b: bluebinder.service -> $($B readlink $L 2>/dev/null)" > /dev/kmsg
+exit 0
