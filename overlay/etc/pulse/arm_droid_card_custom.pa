@@ -1,0 +1,2 @@
+### S22: like default.pa, plus use_legacy_stream_set_parameters (hidl_compat has no create_audio_patch -> err 38, mic dead)
+load-module module-droid-card rate=48000 voice_virtual_stream=true use_legacy_stream_set_parameters=true

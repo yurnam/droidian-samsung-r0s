@@ -1,0 +1,13 @@
+[Unit]
+Description=S22: set service.bootanim.exit=1 in Android container (starts Samsung gpsd)
+After=lxc@android.service
+Requires=lxc@android.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/s22-gnss-bootanim.sh
+TimeoutStartSec=180
+
+[Install]
+WantedBy=multi-user.target

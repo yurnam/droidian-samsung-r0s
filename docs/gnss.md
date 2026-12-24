@@ -21,5 +21,7 @@ GPS clients on Droidian use the Android GNSS HAL (`android.hardware.gnss@2.1::IG
 via gbinder. ModemManager location (`mmcli --location-get`) did not deliver NMEA
 on this device.
 
-The exact unit file installed on the development device could not be copied
-while preparing this repository (device offline); see `overlay/README.md`.
+Files: `overlay/etc/systemd/system/s22-gnss-bootanim.service` and
+`overlay/usr/local/sbin/s22-gnss-bootanim.sh`. The script waits (up to 120 s)
+for `sys.boot_completed=1` in the container, sets the property, and restarts
+geoclue if the property was not already set.

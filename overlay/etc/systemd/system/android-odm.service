@@ -1,0 +1,16 @@
+[Unit]
+Description=Mount Android odm partition (fixes VINTF odm symlink loop)
+After=android-mount.service systemd-udev-settle.service
+Requires=android-mount.service
+Before=lxc@android.service lxc.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStartPre=/bin/sh -c 'for i in 1 2 3 4 5 6 7 8 9 10; do [ -e /dev/mapper/dynpart-odm ] && exit 0; sleep 1; done; exit 1'
+ExecStart=/bin/sh -c 'mountpoint -q /android/odm || mount -o ro -t f2fs /dev/mapper/dynpart-odm /android/odm'
+ExecStop=/bin/sh -c 'mountpoint -q /android/odm && umount /android/odm || true'
+
+[Install]
+RequiredBy=lxc@android.service
+WantedBy=multi-user.target

@@ -1,0 +1,12 @@
+[Unit]
+Description=S22: ofono modem Online + internet context after boot
+After=ofono.service lxc@android.service
+Wants=ofono.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/s22-modem-online.sh
+TimeoutStartSec=330
+Restart=on-failure
+RestartSec=20
+[Install]
+WantedBy=multi-user.target

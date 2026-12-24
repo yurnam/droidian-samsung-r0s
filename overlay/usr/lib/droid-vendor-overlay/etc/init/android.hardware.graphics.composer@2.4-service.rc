@@ -1,0 +1,6 @@
+# S22 GPU (2026-12-15): composer re-enabled for hwcomposer/GLES phosh. Original (disabled) copy: /var/lib/s22-efs/gpu/backup/android.hardware.graphics.composer@2.4-service.rc
+service vendor.hwcomposer-2-4 /vendor/bin/hw/android.hardware.graphics.composer@2.4-service
+    class hal animation
+    user system
+    group graphics drmrpc
+    capabilities SYS_NICE SYS_RESOURCE

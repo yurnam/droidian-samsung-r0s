@@ -14,7 +14,13 @@ register, e.g. the Samsung HWC service.
 library for the bionic `vndservicemanager`. It intercepts `ioctl()` and clears
 `FLAT_BINDER_FLAG_TXN_SECURITY_CTX` from `BINDER_SET_CONTEXT_MGR_EXT` calls.
 
-On the device the library is loaded through the `vndservicemanager` init rc in
-the droid vendor overlay (`/vendor/etc/init/vndservicemanager.rc`; the stock rc
-is kept as `vndservicemanager.rc.orig`). The exact rc file is on the development
-device and could not be copied while preparing this repository (device offline).
+The library is loaded through the `vndservicemanager` init rc in the droid
+vendor overlay (`overlay/usr/lib/droid-vendor-overlay/etc/init/vndservicemanager.rc`):
+
+```
+setenv LD_PRELOAD /vendor/lib64/libselinux_stubs.so:/vendor/lib64/libnosecctx.so
+```
+
+The library itself is installed as
+`/usr/lib/droid-vendor-overlay/lib64/libnosecctx.so` (built by
+`scripts/build-helpers.sh`).

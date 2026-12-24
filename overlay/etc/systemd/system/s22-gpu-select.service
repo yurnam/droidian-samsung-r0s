@@ -1,0 +1,9 @@
+[Unit]
+Description=S22: choose phosh renderer (GPU hwcomposer or pixman fallback)
+After=lxc@android.service
+Requires=lxc@android.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/s22-gpu/s22-gpu-select.sh
+StandardInput=null
+TimeoutStartSec=80

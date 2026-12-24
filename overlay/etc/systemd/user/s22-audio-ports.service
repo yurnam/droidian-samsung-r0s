@@ -1,0 +1,10 @@
+[Unit]
+Description=S22: keep pulseaudio on speaker/builtin mic (no wired headset jack)
+After=pulseaudio.service
+Wants=pulseaudio.service
+[Service]
+ExecStart=/usr/local/bin/s22-audio-ports.sh
+Restart=always
+RestartSec=5
+[Install]
+WantedBy=default.target

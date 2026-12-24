@@ -1,0 +1,15 @@
+[Unit]
+Description=Bind working copy of real efs to /mnt/vendor/efs for the Android container
+After=android-mount.service
+Wants=android-mount.service
+Before=lxc@android.service
+ConditionPathExists=/var/lib/s22-efs/efs
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/s22-efs-bind.sh
+ExecStop=/usr/bin/umount /mnt/vendor/efs
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,16 @@
+# /etc/systemd/system/s22-audio-hal.service
+[Unit]
+Description=S22: start 32-bit Samsung audio HAL in container + hidl_compat bind for pulseaudio
+After=lxc@android.service android-mount.service
+Requires=lxc@android.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/s22-audio-hal.sh
+TimeoutStartSec=420
+Restart=on-failure
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target
